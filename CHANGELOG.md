@@ -5,6 +5,16 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). The
 
 ## [Unreleased]
 
+## [0.3.1] - 2026-12-08
+
+Maintenance release that updates the server container base image, development dependencies, and CI workflows. The CLI and server behavior do not change.
+
+### Changed
+
+- Server: updated the container base image `node:26-alpine` digest from `c6ad9e9` to `6bd9ab4`.
+- Repository: updated development dependencies (`@types/node` to 26.6.11, `eslint` to 10.16.0, `prettier` to 3.10.1, `typescript-eslint` to 8.74.0) and transitive development dependencies (`cross-spawn` to 7.1.2, `minimatch` to 11.0.10).
+- Repository: updated `pnpm/action-setup` in the GitHub Actions workflows from 6.1.0 to 6.1.1 and enabled manual `workflow_dispatch` runs for CI.
+
 ## [0.3.0] - 2026-11-07
 
 The npm package `fileslop` also runs the server: `npx fileslop serve`.
@@ -82,7 +92,8 @@ The first release. People and AI agents can now share files with one command. Gi
 - Documentation: product requirements, architecture decisions and an operations guide.
 - Repository: CI on Node.js 24 and 26, and a release workflow for the GitHub release, the container image and npm.
 
-[Unreleased]: https://github.com/esukram/fileslop/compare/v0.3.0...HEAD
+[Unreleased]: https://github.com/esukram/fileslop/compare/v0.3.1...HEAD
+[0.3.1]: https://github.com/esukram/fileslop/compare/v0.3.0...v0.3.1
 [0.3.0]: https://github.com/esukram/fileslop/compare/v0.2.0...v0.3.0
 [0.2.0]: https://github.com/esukram/fileslop/compare/v0.1.1...v0.2.0
 [0.1.1]: https://github.com/esukram/fileslop/compare/v0.1.0...v0.1.1
