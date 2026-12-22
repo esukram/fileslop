@@ -5,6 +5,15 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). The
 
 ## [Unreleased]
 
+## [0.3.2] - 2026-12-22
+
+This maintenance release updates development tools and GitHub Actions. CLI and server behavior remain unchanged.
+
+### Changed
+
+- Updated `@types/node` to 26.6.12, `eslint` to 10.17.0, `prettier` to 3.10.3, and `typescript-eslint` to 8.76.0.
+- Updated `actions/setup-node` from 7.1.0 to 7.2.0 in the CI and release workflows.
+
 ## [0.3.1] - 2026-12-08
 
 Maintenance release that updates the server container base image, development dependencies, and CI workflows. The CLI and server behavior do not change.
@@ -92,7 +101,8 @@ The first release. People and AI agents can now share files with one command. Gi
 - Documentation: product requirements, architecture decisions and an operations guide.
 - Repository: CI on Node.js 24 and 26, and a release workflow for the GitHub release, the container image and npm.
 
-[Unreleased]: https://github.com/esukram/fileslop/compare/v0.3.1...HEAD
+[Unreleased]: https://github.com/esukram/fileslop/compare/v0.3.2...HEAD
+[0.3.2]: https://github.com/esukram/fileslop/compare/v0.3.1...v0.3.2
 [0.3.1]: https://github.com/esukram/fileslop/compare/v0.3.0...v0.3.1
 [0.3.0]: https://github.com/esukram/fileslop/compare/v0.2.0...v0.3.0
 [0.2.0]: https://github.com/esukram/fileslop/compare/v0.1.1...v0.2.0
