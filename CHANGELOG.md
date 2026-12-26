@@ -5,6 +5,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). The
 
 ## [Unreleased]
 
+### Security
+
+- Server: updated the container base image `node:26-alpine` digest from `6bd9ab4` to `5f34ae8`. This updates Node.js from 26.13.1 to 26.15.1, which fixes CVE-2026-143945 in `JSON.parse`. The server does not parse JSON from requests, so the practical risk is low.
+
 ## [0.3.2] - 2026-12-22
 
 This maintenance release updates development tools and GitHub Actions. CLI and server behavior remain unchanged.
