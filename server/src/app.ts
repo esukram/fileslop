@@ -220,7 +220,9 @@ export function createApp(deps: AppDeps): Server {
   }
 
   async function route(req: IncomingMessage, res: ServerResponse): Promise<void> {
-    const path = new URL(req.url ?? "/", "http://localhost").pathname;
+    const url = URL.parse(req.url ?? "/", "http://localhost");
+    if (!url) throw new HttpError(400, "invalid_url", "The request URL is invalid.");
+    const path = url.pathname;
     const method = req.method ?? "GET";
     const read = method === "GET" || method === "HEAD";
 

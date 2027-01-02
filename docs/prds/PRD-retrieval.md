@@ -60,6 +60,7 @@ flowchart TD
 - FR-11: The server MUST return status 502 `storage_error` if the store fails with an error other than "not found".
 - FR-12: The server MUST answer `HEAD` requests for files and for the health check with the status and headers of `GET` and without a body.
   For files, it MUST send a `HEAD` request to the object store. It MUST NOT read the body from the store.
+- FR-13: If the server cannot parse the request URL, it MUST return status 400 `invalid_url`. It MUST NOT write a stack trace to the log.
 
 ## Non-functional requirements
 
@@ -77,3 +78,4 @@ flowchart TD
 - AC-6: `GET <prefix>/healthz` returns 200 `{"status":"ok"}`. (e2e: `e2e/server.test.ts`)
 - AC-7: A HEAD of an uploaded file returns 200, the headers of GET, and no body. The server sends only a HEAD request to the store. (e2e: `e2e/server.test.ts`)
 - AC-8: A GET that fails in the object store returns 502 `storage_error`. (not automated)
+- AC-9: A GET of `//` returns 400 `invalid_url`. The log has the request line and no stack trace. (unit: `server/test/app.test.ts`)
