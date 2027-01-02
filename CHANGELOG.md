@@ -5,6 +5,14 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). The
 
 ## [Unreleased]
 
+## [0.3.3] - 2027-01-02
+
+This maintenance release rebuilds the server container image on an updated Node.js base image and updates a development dependency. CLI and server behavior remain unchanged.
+
+### Changed
+
+- Repository: updated the development dependency `typescript-eslint` from 8.76.0 to 8.77.0.
+
 ### Security
 
 - Server: updated the container base image `node:26-alpine` digest from `6bd9ab4` to `5f34ae8`. This updates Node.js from 26.13.1 to 26.15.1, which fixes CVE-2026-143945 in `JSON.parse`. The server does not parse JSON from requests, so the practical risk is low.
@@ -105,7 +113,8 @@ The first release. People and AI agents can now share files with one command. Gi
 - Documentation: product requirements, architecture decisions and an operations guide.
 - Repository: CI on Node.js 24 and 26, and a release workflow for the GitHub release, the container image and npm.
 
-[Unreleased]: https://github.com/esukram/fileslop/compare/v0.3.2...HEAD
+[Unreleased]: https://github.com/esukram/fileslop/compare/v0.3.3...HEAD
+[0.3.3]: https://github.com/esukram/fileslop/compare/v0.3.2...v0.3.3
 [0.3.2]: https://github.com/esukram/fileslop/compare/v0.3.1...v0.3.2
 [0.3.1]: https://github.com/esukram/fileslop/compare/v0.3.0...v0.3.1
 [0.3.0]: https://github.com/esukram/fileslop/compare/v0.2.0...v0.3.0
