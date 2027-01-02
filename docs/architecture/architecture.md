@@ -24,7 +24,7 @@ flowchart LR
     data[("Data folder<br/>index.jsonl, keys.txt")]
   end
   server <--> data
-  server -- "PUT and GET<br/>Signature V4" --> store[("Object store<br/>AWS S3 or Hetzner")]
+  server -- "PUT, GET, and HEAD<br/>Signature V4" --> store[("Object store<br/>AWS S3 or Hetzner")]
 ```
 
 ## Architecture decision records

@@ -171,10 +171,22 @@ describe("server", () => {
 
   test("answers HEAD requests without a body", async () => {
     const created = (await (await post(valid())).json()) as { url: string };
+    const get = await fetch(server.local(created.url));
+    await get.text();
+    const requests = mock.requests.length;
     const res = await fetch(server.local(created.url), { method: "HEAD" });
     assert.equal(res.status, 200);
-    assert.equal(res.headers.get("content-type"), "text/html; charset=utf-8");
     assert.equal(await res.text(), "");
+    assert.equal(res.headers.get("content-length"), "13");
+    // fetch closes the connection after HEAD, so the connection headers differ.
+    const ignored = ["connection", "date", "keep-alive"];
+    const headers = (r: Response) => [...r.headers].filter(([name]) => !ignored.includes(name));
+    assert.deepEqual(headers(res), headers(get));
+    // The server must not read the body from the store.
+    assert.deepEqual(
+      mock.requests.slice(requests).map((r) => r.method),
+      ["HEAD"],
+    );
   });
 
   test("never overwrites an existing object", async () => {
@@ -211,7 +223,9 @@ describe("server", () => {
   test("returns 404 when the object is gone from the store", async () => {
     const created = (await (await post(valid())).json()) as { url: string; id: string };
     for (const key of mock.objects.keys()) if (key.includes(created.id)) mock.objects.delete(key);
-    assert.equal((await fetch(server.local(created.url))).status, 404);
+    for (const method of ["GET", "HEAD"]) {
+      assert.equal((await fetch(server.local(created.url), { method })).status, 404, method);
+    }
   });
 
   test("rejects a key removed from the key file while the server runs", async () => {

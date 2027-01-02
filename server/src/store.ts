@@ -14,6 +14,8 @@ export interface ObjectStore {
     metadata: Record<string, string>,
   ): Promise<"created" | "exists">;
   get(key: string): Promise<StoredObject | null>;
+  /** Like `get`, but does not read the body from the store. */
+  head(key: string): Promise<Pick<StoredObject, "size"> | null>;
 }
 
 export class StorageError extends Error {}
@@ -28,6 +30,11 @@ export interface StoreConfig {
   region: string;
   /** Optional S3-compatible endpoint. Uses path-style URLs. */
   endpoint: URL | undefined;
+}
+
+function contentLength(res: Response): number | undefined {
+  const length = res.headers.get("content-length");
+  return length === null ? undefined : Number(length);
 }
 
 /** Adapter for the S3 protocol. AWS S3 and Hetzner Object Storage both speak it. */
@@ -74,8 +81,15 @@ export class S3Store implements ObjectStore {
     if (!res.ok || !res.body) {
       throw new StorageError(`GET ${key}: HTTP ${res.status} ${await res.text()}`);
     }
-    const length = res.headers.get("content-length");
-    return { body: res.body, size: length === null ? undefined : Number(length) };
+    return { body: res.body, size: contentLength(res) };
+  }
+
+  async head(key: string): Promise<Pick<StoredObject, "size"> | null> {
+    const res = await this.#send("HEAD", key, {}, undefined);
+    if (res.status === 404) return null;
+    // S3 sends no error body for HEAD.
+    if (!res.ok) throw new StorageError(`HEAD ${key}: HTTP ${res.status}`);
+    return { size: contentLength(res) };
   }
 
   async #send(
