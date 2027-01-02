@@ -5,6 +5,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). The
 
 ## [Unreleased]
 
+### Fixed
+
+- Server: a `HEAD` request for a file does not download the file from the object store anymore. The server sends a `HEAD` request to the store. Status and headers do not change.
+
 ## [0.3.3] - 2027-01-02
 
 This maintenance release rebuilds the server container image on an updated Node.js base image and updates a development dependency. CLI and server behavior remain unchanged.

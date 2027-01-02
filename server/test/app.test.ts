@@ -32,6 +32,7 @@ function fakeStore(...results: ("created" | "exists")[]): ObjectStore & { keys: 
       return Promise.resolve(results.shift() ?? "created");
     },
     get: () => Promise.resolve(null),
+    head: () => Promise.resolve(null),
   };
 }
 
@@ -89,6 +90,7 @@ test("an id of an upload in progress gets a new id", { timeout: 5_000 }, async (
       return "created";
     },
     get: () => Promise.resolve(null),
+    head: () => Promise.resolve(null),
   };
   const { upload } = await start(t, store, ids(A, A, B));
   const results = await Promise.all([upload("a.txt"), upload("b.txt")]);
@@ -140,6 +142,7 @@ test("a store failure does not try a new id", async (t) => {
         return Promise.reject(error);
       },
       get: () => Promise.resolve(null),
+      head: () => Promise.resolve(null),
     };
     const { upload } = await start(t, store, () => A);
     assert.equal((await upload("a.txt")).status, status);
@@ -162,6 +165,7 @@ test("serves files with UUIDs from versions 0.1.x and with Bech32m ids", async (
   const store: ObjectStore = {
     put: () => Promise.resolve("created"),
     get: () => Promise.resolve({ body: new Blob(["plan"]).stream(), size: 4 }),
+    head: () => Promise.resolve({ size: 4 }),
   };
   const { url } = await start(t, store, ids(), `${entry(uuid)}\n${entry(C)}\n`);
   for (const id of [uuid, C]) {

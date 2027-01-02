@@ -55,7 +55,7 @@ function validSignature(method: string, url: URL, headers: IncomingHttpHeaders):
   return expected["authorization"] === auth;
 }
 
-/** Minimal path-style S3: PUT (with If-None-Match), GET. Checks the signature shape and payload hash. */
+/** Minimal path-style S3: PUT (with If-None-Match), GET, HEAD. Checks the signature shape and payload hash. */
 export async function startMockS3(bucket = "test-bucket"): Promise<MockS3> {
   const mock: MockS3 = {
     url: "",
@@ -123,7 +123,8 @@ export async function startMockS3(bucket = "test-bucket"): Promise<MockS3> {
         res.writeHead(200).end();
         return;
       }
-      if (req.method === "GET") {
+      // Node discards the body for HEAD.
+      if (req.method === "GET" || req.method === "HEAD") {
         const object = mock.objects.get(key);
         if (!object) {
           reply(404, "NoSuchKey");

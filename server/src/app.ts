@@ -4,7 +4,7 @@ import { pipeline } from "node:stream/promises";
 import type { FileIndex, IndexEntry } from "./file-index.ts";
 import { isFileId, newFileId } from "./id.ts";
 import type { KeyStore } from "./keys.ts";
-import { type ObjectStore, StorageError } from "./store.ts";
+import { type ObjectStore, StorageError, type StoredObject } from "./store.ts";
 import { FILENAME_RE, isMediaType, isoWeek, METADATA_RE, UUID_RE } from "./validate.ts";
 
 export interface AppDeps {
@@ -191,9 +191,17 @@ export function createApp(deps: AppDeps): Server {
     return true;
   }
 
-  async function download(res: ServerResponse, id: string, filename: string): Promise<void> {
+  async function download(
+    res: ServerResponse,
+    method: string,
+    id: string,
+    filename: string,
+  ): Promise<void> {
     const entry = deps.index.get(id);
-    const object = entry?.filename === filename ? await deps.store.get(entry.key) : null;
+    let object: Partial<StoredObject> | null = null;
+    if (entry?.filename === filename) {
+      object = await (method === "HEAD" ? deps.store.head(entry.key) : deps.store.get(entry.key));
+    }
     if (!entry || !object) {
       throw new HttpError(404, "not_found", "No file exists at this URL.");
     }
@@ -207,7 +215,8 @@ export function createApp(deps: AppDeps): Server {
     };
     if (object.size !== undefined) headers["content-length"] = object.size;
     res.writeHead(200, headers);
-    await pipeline(Readable.fromWeb(object.body), res);
+    if (object.body) await pipeline(Readable.fromWeb(object.body), res);
+    else res.end();
   }
 
   async function route(req: IncomingMessage, res: ServerResponse): Promise<void> {
@@ -230,7 +239,7 @@ export function createApp(deps: AppDeps): Server {
     }
     const match = path.startsWith(prefix) ? path.slice(prefix.length).split("/") : [];
     if (match.length === 2 && isId(match[0] ?? "") && match[1]) {
-      if (read) return download(res, match[0] ?? "", match[1]);
+      if (read) return download(res, method, match[0] ?? "", match[1]);
       throw new HttpError(405, "method_not_allowed", "Use GET to read a file.", {
         allow: "GET, HEAD",
       });
