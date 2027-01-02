@@ -27,6 +27,7 @@ async function serve(): Promise<void> {
     publicUrl: config.publicUrl,
     baseDir: config.baseDir,
     maxUploadBytes: config.maxUploadBytes,
+    maxConcurrentUploads: config.maxConcurrentUploads,
     store: createStore(config.store),
     keys,
     index,

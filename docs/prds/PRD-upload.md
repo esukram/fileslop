@@ -56,6 +56,7 @@ GitHub pull requests cannot attach arbitrary files.
 | `invalid_header`       | 400    | A header is missing or has an invalid value. |
 | `missing_content_type` | 415    | The content type is missing or invalid.      |
 | `payload_too_large`    | 413    | The body is larger than the limit.           |
+| `too_many_uploads`     | 503    | All upload slots are in use.                 |
 | `storage_error`        | 502    | The object store failed.                     |
 | `internal_error`       | 500    | Another server error occurred.               |
 
@@ -70,9 +71,13 @@ flowchart TD
   ct -- No --> e415[415 missing_content_type]
   ct -- Yes --> hdr{"Valid X-FS-* headers?"}
   hdr -- No --> e400[400 invalid_header]
-  hdr -- Yes --> len{"Content-Length or body<br/>larger than the limit?"}
+  hdr -- Yes --> len{"Content-Length<br/>larger than the limit?"}
   len -- Yes --> e413[413 payload_too_large]
-  len -- No --> gen[Create a new id]
+  len -- No --> slot{"Upload slot free?"}
+  slot -- No --> e503[503 too_many_uploads]
+  slot -- Yes --> body{"Body larger<br/>than the limit?"}
+  body -- Yes --> e413
+  body -- No --> gen[Create a new id]
   gen --> id{"Id in the index<br/>or in progress?"}
   id -- No --> store[Store write]
   id -- Yes --> try{"Fewer than<br/>three ids?"}
@@ -117,13 +122,19 @@ sequenceDiagram
 - FR-15: The server MUST return 500 `internal_error` for other errors. Example: the index write fails after the store write.
   In this case, the object is in the store, but the in-memory index has no entry for it. The URL does not work.
   The index file can contain the record if the write completed before the error. Then the URL works after a restart.
+- FR-16: The server MUST NOT process more than `FILESLOP_MAX_CONCURRENT_UPLOADS` uploads at the same time.
+  If all slots are in use, the server MUST return 503 `too_many_uploads` with a `Retry-After` header. It MUST NOT keep the body in memory.
+  The client MUST be able to receive this response while it still sends the body. Thus the server MUST NOT close the connection.
+  The server MUST release the slot after success, after a failure, and after a disconnect of the client.
+  Downloads and health checks MUST continue to work when all slots are in use.
 
 ## Non-functional requirements
 
 - NFR-1: The server MUST NOT keep more than the upload limit of body data for one request.
   The server rejects the request when a received chunk makes the total larger than the limit.
   The server keeps the received chunks and then joins them into one buffer.
-  Thus the peak memory for one request body is approximately two times the upload limit.
+  Thus the peak memory to receive one request body is approximately two times the upload limit.
+  The store write makes more copies. The peak memory for all uploads is approximately five times the upload limit multiplied by `FILESLOP_MAX_CONCURRENT_UPLOADS` (see [ADR-011](../architecture/ADR-011.md)).
 - NFR-2: If the `Content-Length` header is larger than the limit, the server MUST return 413 before it reads the body.
 - NFR-3: The server MUST NOT write tokens or object store credentials to logs.
 
@@ -139,3 +150,5 @@ sequenceDiagram
 - AC-8: A store failure returns 502 `storage_error`. (e2e with a failing mock: `e2e/server.test.ts`)
 - AC-9: Two concurrent uploads that get the same identifier both return 201 with different identifiers. (unit: `server/test/app.test.ts`)
 - AC-10: A failed index write after a successful store write returns 500 `internal_error`. The server does not try a new identifier. (unit: `server/test/app.test.ts`)
+- AC-11: With all slots in use, an upload returns 503 `too_many_uploads` with a `Retry-After` header. Downloads and health checks return 200. (unit: `server/test/app.test.ts`)
+- AC-12: A new upload succeeds after a successful upload, a store failure, or a client disconnect releases a slot. (unit: `server/test/app.test.ts`)

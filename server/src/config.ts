@@ -10,6 +10,7 @@ export interface Config {
   baseDir: string;
   dataDir: string;
   maxUploadBytes: number;
+  maxConcurrentUploads: number;
   store: StoreConfig;
 }
 
@@ -115,6 +116,7 @@ export function loadConfig(env: NodeJS.ProcessEnv): Config {
     baseDir: get("FILESLOP_BASE_DIR", "fileslop").replace(/^\/+|\/+$/g, ""),
     dataDir: dataDir(env),
     maxUploadBytes: int("FILESLOP_MAX_UPLOAD_BYTES", 25 * 1024 * 1024),
+    maxConcurrentUploads: int("FILESLOP_MAX_CONCURRENT_UPLOADS", 4),
     store: {
       backend: backend as Backend,
       bucket: get("FILESLOP_S3_BUCKET"),

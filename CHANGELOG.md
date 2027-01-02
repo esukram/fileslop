@@ -9,6 +9,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). The
 
 - Server: a `HEAD` request for a file does not download the file from the object store anymore. The server sends a `HEAD` request to the store. Status and headers do not change.
 - Server: a request with an invalid URL, for example `//`, returns 400 `invalid_url` instead of 500 `internal_error`. The server does not write a stack trace to the log.
+- Server: the number of concurrent uploads has a limit, to limit the memory that parallel uploads use. The new variable `FILESLOP_MAX_CONCURRENT_UPLOADS` sets it. The default is 4. More uploads get 503 `too_many_uploads` with a `Retry-After` header.
+- Client: for status 503, the `Fix:` line tells the user to wait and to run the command again.
 
 ## [0.3.3] - 2027-01-02
 

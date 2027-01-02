@@ -81,6 +81,7 @@ const FIXES: Record<number, string> = {
   409: "Run the same command again.",
   413: "The file is too large for this server. Compress or split the file.",
   415: "Pass the media type with --type, for example --type text/html.",
+  503: "The server is busy or temporarily not available. Wait some seconds. Then run the same command again.",
 };
 
 class UsageError extends Error {

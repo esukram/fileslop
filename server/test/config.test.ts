@@ -18,6 +18,7 @@ test("loadConfig applies defaults and adds the trailing slash", () => {
   assert.equal(config.publicUrl.href, "https://files.example.org/fileslop/");
   assert.equal(config.port, 8080);
   assert.equal(config.baseDir, "fileslop");
+  assert.equal(config.maxConcurrentUploads, 4);
 });
 
 test("loadConfig rejects ports outside 0-65535", () => {
