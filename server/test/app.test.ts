@@ -1,9 +1,12 @@
 import assert from "node:assert/strict";
+import { once } from "node:events";
 import { mkdtemp, writeFile } from "node:fs/promises";
-import type { AddressInfo } from "node:net";
+import { type ClientRequest, type IncomingMessage, request } from "node:http";
+import type { AddressInfo, Socket } from "node:net";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { type TestContext, test } from "node:test";
+import { setTimeout as sleep } from "node:timers/promises";
 import { createApp } from "../src/app.ts";
 import { FileIndex } from "../src/file-index.ts";
 import { newFileId } from "../src/id.ts";
@@ -36,36 +39,56 @@ function fakeStore(...results: ("created" | "exists")[]): ObjectStore & { keys: 
   };
 }
 
-async function start(t: TestContext, store: ObjectStore, newId: () => string, indexLines = "") {
+async function start(
+  t: TestContext,
+  store: ObjectStore,
+  newId: () => string,
+  indexLines = "",
+  maxConcurrentUploads = 4,
+) {
   const dir = await mkdtemp(join(tmpdir(), "fileslop-"));
   const token = await issueKey(join(dir, "keys.txt"), "alice");
   await writeFile(join(dir, "index.jsonl"), indexLines);
   const index = await FileIndex.open(join(dir, "index.jsonl"));
+  const keys = new KeyStore(join(dir, "keys.txt"));
   const server = createApp({
     publicUrl: new URL("https://files.example.org/fileslop/"),
     baseDir: "fileslop",
     maxUploadBytes: 1024,
+    maxConcurrentUploads,
     store,
-    keys: new KeyStore(join(dir, "keys.txt")),
+    keys,
     index,
     newId,
   });
   await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
   t.after(() => server.close());
   const url = `http://127.0.0.1:${(server.address() as AddressInfo).port}/fileslop/`;
+  const headers = (filename: string) => ({
+    authorization: `Bearer ${token}`,
+    "content-type": "text/plain",
+    "x-fs-filename": filename,
+  });
   const upload = async (filename: string) => {
-    const res = await fetch(url, {
-      method: "POST",
-      headers: {
-        authorization: `Bearer ${token}`,
-        "content-type": "text/plain",
-        "x-fs-filename": filename,
-      },
-      body: "x",
-    });
-    return { status: res.status, body: (await res.json()) as { id?: string; error?: string } };
+    const res = await fetch(url, { method: "POST", headers: headers(filename), body: "x" });
+    return {
+      status: res.status,
+      headers: res.headers,
+      body: (await res.json()) as { id?: string; error?: string; message?: string },
+    };
   };
-  return { index, url, upload };
+  /** Starts an upload that sends only a part of its body. */
+  const partialUpload = (): ClientRequest => {
+    const req = request(url, {
+      method: "POST",
+      headers: { ...headers("partial.txt"), "content-length": 10 },
+    });
+    req.on("error", () => undefined); // The test destroys the request.
+    t.after(() => req.destroy()); // An open request keeps the server and the test process alive.
+    req.write("x");
+    return req;
+  };
+  return { index, keys, server, url, upload, partialUpload };
 }
 
 test("an id in the index gets a new id", async (t) => {
@@ -130,7 +153,7 @@ test("an index failure after the PUT does not try a new id", async (t) => {
   assert.equal(store.keys.length, 1);
 });
 
-test("a store failure does not try a new id", async (t) => {
+test("a store failure does not try a new id and releases the upload slot", async (t) => {
   for (const [error, status] of [
     [new StorageError("PUT: HTTP 500"), 502],
     [new Error("unexpected"), 500],
@@ -139,14 +162,15 @@ test("a store failure does not try a new id", async (t) => {
     const store: ObjectStore = {
       put: () => {
         puts++;
-        return Promise.reject(error);
+        return puts === 1 ? Promise.reject(error) : Promise.resolve("created");
       },
       get: () => Promise.resolve(null),
       head: () => Promise.resolve(null),
     };
-    const { upload } = await start(t, store, () => A);
+    const { upload } = await start(t, store, () => A, "", 1);
     assert.equal((await upload("a.txt")).status, status);
     assert.equal(puts, 1, error.message);
+    assert.equal((await upload("a.txt")).status, 201);
   }
 });
 
@@ -187,3 +211,76 @@ test("returns 400 for an invalid URL and logs no stack trace", async (t) => {
   assert.match(String(log.mock.calls[0]?.arguments[0]), /^GET \/\/ 400 \d+ms$/);
   assert.equal(error.mock.callCount(), 0);
 });
+
+test("rejects uploads above the limit, but serves downloads", { timeout: 5_000 }, async (t) => {
+  let release = (): void => undefined;
+  const blocked = new Promise<void>((resolve) => (release = resolve));
+  t.after(release);
+  const putStarted = Promise.withResolvers<undefined>();
+  const store: ObjectStore = {
+    put: async () => {
+      putStarted.resolve(undefined);
+      await blocked;
+      return "created";
+    },
+    get: () => Promise.resolve({ body: new Blob(["plan"]).stream(), size: 4 }),
+    head: () => Promise.resolve({ size: 4 }),
+  };
+  const entry = { id: C, key: "k", filename: "plan.txt", contentType: "text/plain", size: 4 };
+  const { url, upload } = await start(t, store, ids(A, B), JSON.stringify(entry), 1);
+  const first = upload("a.txt");
+  await putStarted.promise;
+
+  const rejected = await upload("b.txt");
+  assert.deepEqual([rejected.status, rejected.body.error], [503, "too_many_uploads"]);
+  assert.ok(rejected.body.message);
+  assert.match(rejected.headers.get("retry-after") ?? "", /^[1-9]\d*$/);
+  // A closed connection can hide the response from a client that still sends its body.
+  assert.notEqual(rejected.headers.get("connection"), "close");
+  assert.equal((await fetch(`${url}healthz`)).status, 200);
+  const file = await fetch(`${url}${C}/plan.txt`);
+  assert.deepEqual([file.status, await file.text()], [200, "plan"]);
+
+  release();
+  assert.equal((await first).status, 201);
+  assert.equal((await upload("b.txt")).status, 201);
+});
+
+test("a disconnect during the body releases the upload slot", { timeout: 5_000 }, async (t) => {
+  const { upload, partialUpload } = await start(t, fakeStore(), newFileId, "", 1);
+  // One upload takes the slot. The other gets 503, in any order.
+  const partials = [partialUpload(), partialUpload()];
+  const [rejected] = (await Promise.race(partials.map((req) => once(req, "response")))) as [
+    IncomingMessage,
+  ];
+  assert.equal(rejected.statusCode, 503);
+  for (const req of partials) req.destroy();
+  // The signal stops the loop when the test times out.
+  while ((await upload("a.txt")).status !== 201) await sleep(5, undefined, t);
+});
+
+test(
+  "a disconnect during authentication releases the upload slot",
+  { timeout: 5_000 },
+  async (t) => {
+    const { keys, server, upload, partialUpload } = await start(t, fakeStore(), newFileId, "", 1);
+    const authenticate = keys.authenticate.bind(keys);
+    const started = Promise.withResolvers<undefined>();
+    const disconnected = Promise.withResolvers<undefined>();
+    keys.authenticate = async (token) => {
+      started.resolve(undefined);
+      await disconnected.promise;
+      return authenticate(token);
+    };
+    const connection = once(server, "connection") as Promise<[Socket]>;
+    const partial = partialUpload();
+    const [socket] = await connection;
+    await started.promise;
+    const closed = new Promise((resolve) => socket.once("close", resolve));
+    partial.destroy();
+    await closed;
+    disconnected.resolve(undefined);
+    keys.authenticate = authenticate;
+    assert.equal((await upload("a.txt")).status, 201);
+  },
+);

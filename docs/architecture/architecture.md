@@ -41,7 +41,7 @@ flowchart LR
 | [ADR-008](ADR-008.md) | No overwrite              | Use an index guard and conditional S3 writes. ADR-019 replaces the 409 after a collision.     |
 | [ADR-009](ADR-009.md) | Header validation         | Validate filename and metadata headers strictly and reject invalid values.                    |
 | [ADR-010](ADR-010.md) | Safe delivery             | Deliver files with `nosniff`, a sandbox policy, and immutable cache headers.                  |
-| [ADR-011](ADR-011.md) | Upload size               | Buffer the body in memory up to 25 MiB by default.                                            |
+| [ADR-011](ADR-011.md) | Upload limits             | Buffer the body in memory. The defaults are 25 MiB for each upload and 4 concurrent uploads.  |
 | [ADR-012](ADR-012.md) | Configuration             | Use `FILESLOP_` variables and a client JSON file. ADR-020 replaces the `.env` file.           |
 | [ADR-013](ADR-013.md) | Client CLI design         | Publish a compiled `fileslop` package with agent-friendly output and exit codes.              |
 | [ADR-014](ADR-014.md) | Testing                   | Use `node:test` with unit tests and end-to-end tests against a mock S3 server.                |

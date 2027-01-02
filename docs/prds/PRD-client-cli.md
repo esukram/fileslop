@@ -87,3 +87,4 @@ A source is one of these strings: `environment variable FILESLOP_URL` (or `FILES
 - AC-11: A server that answers 201 without `url` gives exit code 1 and a `Fix:` line. (e2e: `e2e/client.test.ts`)
 - AC-12: A server that does not answer gives exit code 1 and a `Fix:` line. (e2e: `e2e/client.test.ts`)
 - AC-13: With `~/.config/fileslop/.env`, an upload succeeds. `fileslop config` shows `envFile` and `tokenSource` `config file <path of .env>`. (e2e: `e2e/client.test.ts`)
+- AC-14: A server without a free upload slot (status 503) gives exit code 1 and a `Fix:` line that tells the user to try again. (e2e: `e2e/client.test.ts`)

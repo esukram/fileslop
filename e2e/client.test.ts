@@ -1,7 +1,8 @@
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
+import { once } from "node:events";
 import { mkdir, writeFile } from "node:fs/promises";
-import { createServer } from "node:http";
+import { createServer, request } from "node:http";
 import type { AddressInfo } from "node:net";
 import { join } from "node:path";
 import { after, before, describe, test } from "node:test";
@@ -119,6 +120,42 @@ describe("client cli", () => {
     const badType = await cli(["upload", "plan.html", "--type", "html"]);
     assert.equal(badType.code, 1);
     assert.match(badType.stderr, /HTTP 415[\s\S]*Fix: Pass the media type/);
+  });
+
+  test("reports a busy server with a fix", { timeout: 20_000 }, async (t) => {
+    const dir = await tempDir();
+    const key = await issueKey(dir, "agent");
+    const busy = await startServer(
+      serverEnv(mock, dir, { FILESLOP_MAX_CONCURRENT_UPLOADS: "1" }),
+      dir,
+    );
+    const headers = {
+      authorization: `Bearer ${key}`,
+      "content-type": "text/plain",
+      "x-fs-filename": "a.txt",
+    };
+    // These uploads do not send their full body. One takes the only slot, the other gets 503.
+    const holders = [1, 2].map(() => {
+      const req = request(busy.url, {
+        method: "POST",
+        headers: { ...headers, "content-length": 10 },
+      });
+      req.on("error", () => undefined);
+      req.write("x");
+      return req;
+    });
+    try {
+      await Promise.race(holders.map((req) => once(req, "response", t)));
+      const result = await cli(["upload", "plan.html"], {
+        FILESLOP_URL: busy.url,
+        FILESLOP_TOKEN: key,
+      });
+      assert.equal(result.code, 1);
+      assert.match(result.stderr, /HTTP 503 too_many_uploads[\s\S]*Fix: The server is busy/);
+    } finally {
+      for (const req of holders) req.destroy();
+      await busy.stop();
+    }
   });
 
   test("reports configuration and usage problems with exit code 2", async () => {

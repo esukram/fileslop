@@ -11,6 +11,8 @@ export interface AppDeps {
   publicUrl: URL;
   baseDir: string;
   maxUploadBytes: number;
+  /** Uploads that can hold a body in memory at the same time (ADR-011). */
+  maxConcurrentUploads: number;
   store: ObjectStore;
   keys: KeyStore;
   index: FileIndex;
@@ -27,6 +29,9 @@ const METADATA_HEADERS = {
 
 /** Attempts to get an unused file id. More collisions mean that the id generator is broken. */
 const ID_ATTEMPTS = 3;
+
+/** Seconds in the Retry-After header when all upload slots are in use. */
+const RETRY_AFTER_SECONDS = 5;
 
 /** UUIDs from versions 0.1.x and Bech32m file ids (ADR-019). */
 const isId = (id: string): boolean => UUID_RE.test(id) || isFileId(id);
@@ -62,6 +67,11 @@ function sendJson(
 /** Reads the body up to `limit` bytes. Returns null when the body is larger. */
 function readBody(req: IncomingMessage, limit: number): Promise<Buffer | null> {
   return new Promise((resolve, reject) => {
+    if (req.destroyed) {
+      // The client disconnected before this call. The stream emits no more events.
+      reject(new Error("The client closed the connection before the server read the body."));
+      return;
+    }
     const chunks: Buffer[] = [];
     let size = 0;
     const onData = (chunk: Buffer): void => {
@@ -88,6 +98,8 @@ export function createApp(deps: AppDeps): Server {
   const newId = deps.newId ?? newFileId;
   /** Ids of uploads in progress, so that two uploads cannot get the same id. */
   const pending = new Set<string>();
+  /** Number of uploads that hold a slot. */
+  let activeUploads = 0;
   const tooLarge = new HttpError(
     413,
     "payload_too_large",
@@ -138,6 +150,34 @@ export function createApp(deps: AppDeps): Server {
     }
 
     if (Number(req.headers["content-length"]) > deps.maxUploadBytes) throw tooLarge;
+    // No await between check and increment, so that two uploads cannot take the same slot.
+    if (activeUploads >= deps.maxConcurrentUploads) {
+      throw new HttpError(
+        503,
+        "too_many_uploads",
+        "The server processes too many uploads at this time. Try again later.",
+        // Do not close the connection: a client that still sends its body can then lose this response.
+        // Node.js discards the rest of the body without buffering it.
+        { "retry-after": String(RETRY_AFTER_SECONDS) },
+      );
+    }
+    activeUploads++;
+    try {
+      await receive(req, res, filename, contentType, uploader, metadata);
+    } finally {
+      activeUploads--;
+    }
+  }
+
+  /** Reads the body and stores it with an unused id. The caller holds an upload slot. */
+  async function receive(
+    req: IncomingMessage,
+    res: ServerResponse,
+    filename: string,
+    contentType: string,
+    uploader: string,
+    metadata: Record<string, string>,
+  ): Promise<void> {
     const body = await readBody(req, deps.maxUploadBytes);
     if (body === null) {
       // The rest of the body is not read, so the connection cannot be used again.
