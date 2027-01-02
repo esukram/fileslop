@@ -5,6 +5,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). The
 
 ## [Unreleased]
 
+### Fixed
+
+- Server: a request with an invalid URL, for example `//`, returns 400 `invalid_url` instead of 500 `internal_error`. The server does not write a stack trace to the log.
+
 ## [0.3.3] - 2027-01-02
 
 This maintenance release rebuilds the server container image on an updated Node.js base image and updates a development dependency. CLI and server behavior remain unchanged.
