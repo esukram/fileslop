@@ -144,7 +144,7 @@ export function createApp(deps: AppDeps): Server {
       res.setHeader("connection", "close");
       throw tooLarge;
     }
-    // An id collision gets a new id (ADR-019). The log has no ids: they are secrets.
+    // An id collision gets a new id (ADR-019). These warnings do not contain the id.
     for (let attempt = 1; attempt <= ID_ATTEMPTS; attempt++) {
       const id = newId();
       // No await between check and reservation, so that two uploads cannot get the same id.

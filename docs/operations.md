@@ -32,6 +32,10 @@ For development, do `node src/main.ts serve --config <file>` in the `server` dir
 
 Run one server instance for each data directory. The data directory holds the token hashes and the lookup table.
 
+The server log contains the full URL paths of files (see [ADR-022](architecture/ADR-022.md)).
+A person who can read the log can open these files.
+Restrict access to the server log, its copies, reverse proxy logs, and monitoring data.
+
 If the host has the Dynatrace OneAgent, disable Real User Monitoring (RUM) for the process group of the server.
 Use the setting `builtin:rum.processgroup` with `enable: false`. If RUM is on, the agent adds a script to the HTML files that the server delivers.
 

@@ -52,3 +52,4 @@ flowchart LR
 | [ADR-019](ADR-019.md) | File identifiers          | Use 24-character Bech32m identifiers and create a new identifier after a collision.           |
 | [ADR-020](ADR-020.md) | Server in the npm package | Run the server with `npx fileslop serve`. It needs the config file `~/.config/fileslop/.env`. |
 | [ADR-021](ADR-021.md) | Client installation       | Install the client globally, with `npx -y` as the fallback. The client also reads `.env`.     |
+| [ADR-022](ADR-022.md) | Identifiers in the log    | Accept file identifiers in the server log. Operators must keep the log confidential.          |
