@@ -169,3 +169,17 @@ test("serves files with UUIDs from versions 0.1.x and with Bech32m ids", async (
     assert.deepEqual([res.status, await res.text()], [200, "plan"], id);
   }
 });
+
+test("returns 400 for an invalid URL and logs no stack trace", async (t) => {
+  const log = t.mock.method(console, "log", () => undefined);
+  const error = t.mock.method(console, "error", () => undefined);
+  const { url } = await start(t, fakeStore(), ids());
+  const res = await fetch(`${new URL(url).origin}//`);
+  const body = (await res.json()) as { error: string; message: string };
+  assert.deepEqual([res.status, body.error], [400, "invalid_url"]);
+  assert.ok(body.message);
+  // The server still answers valid requests.
+  assert.equal((await fetch(`${url}healthz`)).status, 200);
+  assert.match(String(log.mock.calls[0]?.arguments[0]), /^GET \/\/ 400 \d+ms$/);
+  assert.equal(error.mock.callCount(), 0);
+});
